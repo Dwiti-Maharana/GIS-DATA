@@ -87,6 +87,15 @@ button{cursor:pointer}
 .find-item .fi-meta span{margin-right:8px}
 .find-item .fi-snippet{font-size:12.5px;color:var(--ink-2);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .find-item button{flex:none;align-self:center}
+.vw-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 8px;font-size:13px}
+.vw-bar label{display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}
+.vw-bar input[type=checkbox],.find-item input.vw-chk{width:17px;height:17px;flex:none;accent-color:var(--accent,#0f766e);cursor:pointer}
+.vw-bar .vw-ext{margin-left:auto;color:var(--ink-2);font-size:12px}
+.find-item.vw{cursor:pointer;align-items:center}
+.find-item.vw.on{background:#f3faf8;border-color:var(--accent,#0f766e)}
+.find-item.vw.have{opacity:.6;cursor:default}
+.find-item .fi-tag{display:inline-block;font-size:11px;font-weight:600;color:#0b5d56;background:#e6f2ef;border-radius:999px;padding:1px 8px}
+#viewMore{margin:8px auto 0;display:block}
 .only-narrow{display:none}
 
 /* ---------- workspace ---------- */
@@ -99,12 +108,30 @@ button{cursor:pointer}
 @media (min-width:861px){
   #contents{transition:width .18s ease;overflow:hidden}
   #contents.collapsed{width:34px}
-  #contents.collapsed #layerList,#contents.collapsed #ctTitle{display:none}
+  #contents.collapsed #layerList,#contents.collapsed #ctTitle,#contents.collapsed #mgBar{display:none}
   #contents.collapsed h2{justify-content:center;padding:9px 0}
   #contents.collapsed #ctRail{display:block}
 }
 @media (max-width:860px){#ctCollapse{display:none}}
 #layerList{flex:1;overflow:auto;padding:10px}
+#mgBar{flex:none;padding:8px 10px;border-bottom:1px solid var(--line);background:#f7f9f8;display:grid;gap:7px}
+#mgBar[hidden]{display:none}
+#mgBar .mg-top{display:flex;align-items:center;gap:8px;font-size:12.5px}
+#mgBar .mg-top label{display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}
+#mgBar .mg-top input,.c-sel{width:16px;height:16px;flex:none;accent-color:var(--ink-2,#44524d);cursor:pointer}
+#mgCount{margin-left:auto;color:var(--muted);font-size:12px}
+.ibtn{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:#fff;border-radius:8px;color:var(--ink-2,#44524d);cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.ibtn:hover:not(:disabled){background:var(--accent-l,#e6f2ef);border-color:var(--accent,#0f766e);color:var(--accent-d,#0b5d56)}
+.ibtn:focus-visible{outline:2px solid var(--accent,#0f766e);outline-offset:1px}
+.ibtn:disabled{opacity:.4;cursor:not-allowed}
+.ibtn svg{display:block;pointer-events:none}
+.ibtn.danger{color:#b42318}
+.ibtn.danger:hover:not(:disabled){background:#fdeceb;border-color:#e8a29b;color:#b42318}
+#mgBar .mg-btns{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#mgBar .mg-sep{width:1px;height:20px;background:var(--line);margin:0 2px}
+.card-btns{gap:6px}.card-btns .ibtn{width:30px;height:30px}
+.card.mg-on{background:#f3faf8}
+.c-sel{margin-right:-2px}
 .empty{color:var(--muted);padding:14px 6px;line-height:1.5}
 .card{border:1px solid var(--line);border-left:4px solid var(--accent);background:#fff;border-radius:4px;margin-bottom:10px}
 .card.active{box-shadow:0 0 0 2px var(--accent-l);border-color:#bcd7d3;border-left-color:var(--accent)}
@@ -125,7 +152,6 @@ button{cursor:pointer}
 .where-row{display:flex;gap:6px}
 .where-row input{flex:1;min-width:0}
 .card-btns{display:flex;flex-wrap:wrap;gap:6px}
-.card-btns .btn{padding:4px 9px;font-size:12.5px}
 .hint{font-size:12px;color:var(--muted)}
 
 #mapwrap{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -1365,6 +1391,9 @@ html.unlocked #gate{display:none}
     <div class="grp"><div class="grp-btns">
       <button class="tool" id="btnLoad" data-icon="plug" title="Load symbology files and your own tools (plugins), or any data file">Load tools</button>
     </div><div class="grp-cap">Load</div></div>
+    <div class="grp"><div class="grp-btns">
+      <button class="tool" id="btnInView" data-icon="inview" title="List every public layer that covers the current map view, tick the ones you want, and add them to Contents">Layers in view</button>
+    </div><div class="grp-cap">Discover</div></div>
     <div class="grp" id="grpLoaded" hidden><div class="grp-btns" id="loadedBtns"></div><div class="grp-cap">Loaded tools</div></div>
     <div class="grp"><div class="grp-btns">
       <button class="tool" id="btnNewLayer" data-icon="newlayer" title="Create an editable layer: choose polygon, line or point and set its attribute fields">New layer</button>
@@ -1432,6 +1461,19 @@ html.unlocked #gate{display:none}
     <aside id="contents">
       <h2 id="ctHead"><span id="ctTitle">Contents</span><button type="button" id="ctCollapse" title="Hide / show Contents" aria-label="Hide or show Contents">‹</button></h2>
       <div id="ctRail" title="Show Contents">Contents</div>
+      <div id="mgBar" hidden role="toolbar" aria-label="Layer management">
+        <div class="mg-top"><label title="Select or clear every layer in the list"><input type="checkbox" id="mgAll"> Select all</label><span id="mgCount">0 selected</span></div>
+        <div class="mg-btns">
+          <button type="button" class="ibtn" data-mg="show" title="Show selected layers" aria-label="Show selected layers"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <button type="button" class="ibtn" data-mg="hide" title="Hide selected layers" aria-label="Hide selected layers"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A16.6 16.6 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
+          <button type="button" class="ibtn" data-mg="zoom" title="Zoom to selected layers" aria-label="Zoom to selected layers"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+          <span class="mg-sep"></span>
+          <button type="button" class="ibtn" data-mg="fold" title="Collapse all layer settings" aria-label="Collapse all layer settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20l5-5 5 5M7 4l5 5 5-5"/></svg></button>
+          <button type="button" class="ibtn" data-mg="download" title="Download selected layers (several = one .zip)" aria-label="Download selected layers (several = one .zip)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg></button>
+          <span class="mg-sep"></span>
+          <button type="button" class="ibtn danger" data-mg="remove" title="Remove selected layers" aria-label="Remove selected layers"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+        </div>
+      </div>
       <div id="layerList"></div>
     </aside>
     <main id="mapwrap">
@@ -1587,6 +1629,24 @@ html.unlocked #gate{display:none}
       <div class="find-results" id="findResults"><p class="hint">Search results appear here. Only public Feature and Map layers are shown — private or Esri-only layers won’t work with this tool.</p></div>
     </div>
     <div class="modal-foot"><span class="sp"></span><button class="btn" data-close>Close</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="viewModal" hidden>
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="viewTitle">
+    <div class="modal-head"><h2 id="viewTitle">Layers in the current view</h2><button class="x" data-close aria-label="Close">×</button></div>
+    <div class="modal-body">
+      <label class="fld"><span class="lbl">Narrow the list (optional), e.g. “parcels”, “roads”, “zoning”</span>
+        <input id="viewQ" type="text" spellcheck="false" autocomplete="off" placeholder="Type a topic and pause, or leave empty to see everything…"></label>
+      <div class="vw-bar">
+        <label title="Tick or untick every layer in the list"><input type="checkbox" id="viewAll"> Select all</label>
+        <span id="viewCount">0 selected</span>
+        <span class="vw-ext" id="viewExtent"></span>
+      </div>
+      <div class="find-results" id="viewResults"></div>
+      <button class="btn" type="button" id="viewMore" hidden>Load more</button>
+    </div>
+    <div class="modal-foot"><span class="sp"></span><button class="btn" data-close>Close</button><button class="btn primary" id="viewAdd" disabled>Add to Contents</button></div>
   </div>
 </div>
 
@@ -2128,6 +2188,7 @@ const GGCore = (function () {
 
   /* ---------- small UI helpers ---------- */
   const ICONS = {
+    inview: '<svg viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="m12 7.5 4.5 2.3-4.5 2.3-4.5-2.3L12 7.5ZM7.5 14l4.5 2.3 4.5-2.3"/></svg>',
     pdf: '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h6M9 15h6M9 18h4"/></svg>',
     target: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>',
     table: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>',
@@ -4471,10 +4532,12 @@ const GGCore = (function () {
 
   /* ---------- contents panel ---------- */
   const geomLabel = g => ({ esriGeometryPolygon: 'Polygon', esriGeometryPolyline: 'Line', esriGeometryPoint: 'Point', esriGeometryMultipoint: 'Multipoint' }[g] || g);
+  const IC = {'eye': '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>', 'eyeoff': '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A16.6 16.6 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>', 'target': '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>', 'fold': '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20l5-5 5 5M7 4l5 5 5-5"/></svg>', 'down': '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>', 'trash': '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>', 'pencil': '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>', 'table': '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>', 'fields': '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M4 12h6M4 18h8"/><path d="M14 18l1-3 5-5 2 2-5 5-3 1z"/></svg>', 'copy': '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>'};
+  const ib = (act, ic, t, cls) => '<button type="button" class="ibtn' + (cls || '') + '" data-act="' + act + '" title="' + t + '" aria-label="' + t + '">' + IC[ic] + '</button>';
   function cardHtml(lyr) {
     const s = lyr.style;
-    return '<div class="card' + (lyr.id === activeId ? ' active' : '') + '" data-id="' + lyr.id + '" style="border-left-color:' + esc(s.line) + '">' +
-      '<div class="card-head"><input type="checkbox" class="c-vis" aria-label="Show layer"' + (lyr.visible ? ' checked' : '') + '>' +
+    return '<div class="card' + (lyr.id === activeId ? ' active' : '') + (mgSel.has(lyr.id) ? ' mg-on' : '') + '" data-id="' + lyr.id + '" style="border-left-color:' + esc(s.line) + '">' +
+      '<div class="card-head"><input type="checkbox" class="c-sel" title="Select this layer for the bulk actions above" aria-label="Select layer"' + (mgSel.has(lyr.id) ? ' checked' : '') + '><input type="checkbox" class="c-vis" title="Show / hide on map" aria-label="Show layer"' + (lyr.visible ? ' checked' : '') + '>' +
       '<div class="sw" style="background:' + esc(s.fillOp > 0.02 ? s.fill : 'transparent') + ';border-color:' + esc(s.line) + '"></div>' +
       '<div class="card-title" data-act="activate"><b title="' + esc(lyr.name) + '">' + esc(lyr.name) + '</b><small>' + geomLabel(lyr.geom) + (lyr.count !== null ? ' · ' + nf(lyr.count) + ' features' : '') + '</small></div>' +
       '<button class="icon-btn" data-act="toggle" title="Layer settings" aria-label="Layer settings">' + (lyr.open ? '▴' : '▾') + '</button></div>' +
@@ -4484,15 +4547,25 @@ const GGCore = (function () {
         symHtml(lyr) +
         (lyr.manual ? '' : '<label>Draw from zoom <input type="number" class="c-mz" min="0" max="21" value="' + lyr.minZoom + '"></label>') +
         (lyr.manual ? '' : '<div><div class="hint" style="margin-bottom:4px">Definition query (SQL)</div><div class="where-row"><input type="text" class="c-where" value="' + esc(lyr.where) + '" placeholder="e.g. municipality = \'OAK PARK\'" spellcheck="false"><button class="btn" data-act="apply">Apply</button></div></div>') +
-        '<div class="card-btns"><button class="btn" data-act="rename">Rename</button><button class="btn" data-act="zoom">Zoom to</button>' + (lyr.manual ? '<button class="btn" data-act="schema">Edit fields</button>' : '<button class="btn" data-act="info">Fields</button>') + '<button class="btn" data-act="copy" title="Copy into a new or existing editable layer">Copy to editable</button><button class="btn" data-act="export">Download</button><button class="btn" data-act="remove">Remove</button></div>' +
+        '<div class="card-btns">' + ib('rename', 'pencil', 'Rename layer') + ib('zoom', 'target', 'Zoom to layer') + (lyr.manual ? ib('schema', 'fields', 'Edit fields') : ib('info', 'table', 'View fields')) + ib('copy', 'copy', 'Copy to editable layer') + ib('export', 'down', 'Download layer') + ib('remove', 'trash', 'Remove layer', ' danger') + '</div>' +
         '</div>' : '') +
       '</div>';
+  }
+  const mgSel = new Set();
+  function updateMgBar() {
+    Array.from(mgSel).forEach(id => { if (!byId(id)) mgSel.delete(id); });
+    const bar = $('#mgBar'); bar.hidden = !layers.length;
+    const n = mgSel.size, all = $('#mgAll');
+    all.checked = layers.length > 0 && n === layers.length; all.indeterminate = n > 0 && n < layers.length;
+    $('#mgCount').textContent = n + ' of ' + layers.length + ' selected';
+    $$('[data-mg]', bar).forEach(b => { b.disabled = b.dataset.mg === 'fold' ? !layers.some(l => l.open) : n === 0; });
   }
   function renderContents() {
     lgEmit('layers');
     const box = $('#layerList');
-    if (!layers.length) { box.innerHTML = '<div class="empty">No layers yet. Paste a layer address in the bar above and press “Add to map”.</div>'; return; }
+    if (!layers.length) { box.innerHTML = '<div class="empty">No layers yet. Paste a layer address in the bar above and press “Add to map”.</div>'; updateMgBar(); return; }
     box.innerHTML = layers.slice().reverse().map(cardHtml).join('');
+    updateMgBar();
   }
   function restyle(lyr) {
     if (gkind(lyr) === 'point') {
@@ -4538,7 +4611,10 @@ const GGCore = (function () {
   });
   list.addEventListener('change', e => {
     const card = e.target.closest('.card'); if (!card) return; const lyr = byId(card.dataset.id); if (!lyr) return; const t = e.target;
-    if (t.classList.contains('c-vis')) {
+    if (t.classList.contains('c-sel')) {
+      if (t.checked) mgSel.add(lyr.id); else mgSel.delete(lyr.id);
+      card.classList.toggle('mg-on', t.checked); updateMgBar();
+    } else if (t.classList.contains('c-vis')) {
       lyr.visible = t.checked;
       if (lyr.visible) { lyr.gj.addTo(map); setActive(lyr.id); refreshLayer(lyr); }
       else { if (lyr.abort) lyr.abort.abort(); map.removeLayer(lyr.gj); setNote(lyr, ''); }
@@ -4580,6 +4656,51 @@ const GGCore = (function () {
       if (activeId === lyr.id) activeId = layers.length ? layers[layers.length - 1].id : null;
       renderSel();
       renderContents(); renderTable();
+    }
+  });
+
+  /* ---------- layer management bar (bulk actions on the selected layers) ---------- */
+  const mgLayers = () => layers.filter(l => mgSel.has(l.id));
+  function setLayerVisible(lyr, on) {
+    if (lyr.visible === on) return;
+    lyr.visible = on;
+    if (on) { lyr.gj.addTo(map); refreshLayer(lyr); }
+    else { if (lyr.abort) lyr.abort.abort(); map.removeLayer(lyr.gj); setNote(lyr, ''); }
+    if (lyr.manual) scheduleSave();
+  }
+  $('#mgAll').addEventListener('change', e => {
+    if (e.target.checked) layers.forEach(l => mgSel.add(l.id)); else mgSel.clear();
+    $$('#layerList .card').forEach(c => { const on = mgSel.has(Number(c.dataset.id)); c.classList.toggle('mg-on', on); const cb = $('.c-sel', c); if (cb) cb.checked = on; });
+    updateMgBar();
+  });
+  $('#mgBar').addEventListener('click', async e => {
+    const btn = e.target.closest('[data-mg]'); if (!btn || btn.disabled) return;
+    const act = btn.dataset.mg, sel = mgLayers();
+    if (act === 'fold') { layers.forEach(l => { l.open = false; }); renderContents(); return; }
+    if (!sel.length) return;
+    if (act === 'show' || act === 'hide') {
+      sel.forEach(l => setLayerVisible(l, act === 'show'));
+      renderContents(); renderSel(); renderPicks(); renderTable();
+      toast(sel.length + ' layer' + (sel.length === 1 ? '' : 's') + (act === 'show' ? ' shown.' : ' hidden.'));
+    } else if (act === 'zoom') {
+      let b = null;
+      sel.forEach(l => { if (l.manual && l.gj.getBounds().isValid()) { const lb = l.gj.getBounds(); b = b ? b.extend(lb) : L.latLngBounds(lb.getSouthWest(), lb.getNorthEast()); } else if (!l.manual) { const mb = (typeof extentFromMeta === 'function') ? extentFromMeta(l.meta) : null; if (mb) b = b ? b.extend(mb) : L.latLngBounds(mb.getSouthWest(), mb.getNorthEast()); } });
+      if (b && b.isValid()) { sel.forEach(l => { if (!l.visible) setLayerVisible(l, true); }); map.fitBounds(b, { padding: [30, 30], maxZoom: 19 }); renderContents(); }
+      else zoomToLayer(sel[0]);
+    } else if (act === 'download') {
+      exExtra.clear(); sel.slice(1).forEach(l => exExtra.add(l.id));
+      openExport('shp', sel[0].id);
+    } else if (act === 'remove') {
+      const drawn = sel.reduce((n, l) => n + (l.manual ? l.sel.size : 0), 0);
+      const msg = sel.length === 1 ? 'Remove “' + sel[0].name + '” from the map?' : 'Remove these ' + sel.length + ' layers from the map?\n\n' + sel.map(l => '• ' + l.name).join('\n');
+      if (!confirm(msg + (drawn ? '\n\nThis also deletes ' + nf(drawn) + ' drawn/imported feature' + (drawn === 1 ? '' : 's') + ' kept in this browser. Download them first if you need them.' : ''))) return;
+      sel.forEach(l => { if (l.abort) l.abort.abort(); map.removeLayer(l.gj); layers.splice(layers.indexOf(l), 1); mgSel.delete(l.id); delete tstates[l.id]; });
+      hi.clearLayers();
+      if (sel.some(l => l.manual)) { renderPicks(); buildHandles(); scheduleSave(); }
+      syncHandUi();
+      if (!byId(activeId)) activeId = layers.length ? layers[layers.length - 1].id : null;
+      renderSel(); renderContents(); renderTable();
+      toast(sel.length + ' layer' + (sel.length === 1 ? '' : 's') + ' removed.');
     }
   });
 
@@ -5938,6 +6059,95 @@ const GGCore = (function () {
       } catch (e) { if (mySeq === seq) results.innerHTML = '<p class="hint">Could not search ArcGIS Online: ' + esc(e.message || e) + '</p>'; }
     }
     q.addEventListener('input', () => { clearTimeout(timer); const v = q.value; timer = setTimeout(() => runSearch(v), 450); });
+  })();
+  (function wireInView() {
+    const modal = $('#viewModal'), q = $('#viewQ'), list = $('#viewResults'), all = $('#viewAll'), cnt = $('#viewCount'),
+          addB = $('#viewAdd'), more = $('#viewMore'), ext = $('#viewExtent');
+    const sel = new Set(); let items = [], seqN = 0, nextStart = -1, timer = null, bbox = '';
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const root = u => String(u || '').toLowerCase().replace(/\/+$/, '');
+    const have = it => layers.some(l => !l.manual && l.url && root(l.url).indexOf(root(it.url)) === 0);
+    function refreshBar() {
+      const pick = items.filter(it => !have(it));
+      const n = pick.filter(it => sel.has(it.id)).length;
+      all.checked = pick.length > 0 && n === pick.length; all.indeterminate = n > 0 && n < pick.length; all.disabled = !pick.length;
+      cnt.textContent = n + ' selected' + (items.length ? ' of ' + items.length + ' shown' : '');
+      addB.disabled = n === 0;
+    }
+    function addRow(it) {
+      const inC = have(it);
+      const thumb = it.thumbnail ? 'https://www.arcgis.com/sharing/rest/content/items/' + it.id + '/info/' + it.thumbnail + '?w=88' : '';
+      const row = document.createElement('div'); row.className = 'find-item vw' + (inC ? ' have' : '') + (sel.has(it.id) ? ' on' : '');
+      row.innerHTML = '<input type="checkbox" class="vw-chk" aria-label="Select layer"' + (inC ? ' disabled' : '') + (sel.has(it.id) ? ' checked' : '') + '>' +
+        '<img loading="lazy" src="' + esc(thumb) + '" onerror="this.style.visibility=\'hidden\'" alt="">' +
+        '<div class="fi-body"><div class="fi-title">' + esc(it.title) + (inC ? ' <span class="fi-tag">In Contents</span>' : '') + '</div>' +
+        '<div class="fi-meta"><span>' + esc(it.type) + '</span><span>by ' + esc(it.owner) + '</span>' + (it.numViews ? '<span>' + nf(it.numViews) + ' views</span>' : '') + '</div>' +
+        (it.snippet ? '<div class="fi-snippet">' + esc(it.snippet) + '</div>' : '') + '</div>';
+      const cb = row.querySelector('input');
+      const toggle = on => { if (on) sel.add(it.id); else sel.delete(it.id); cb.checked = on; row.classList.toggle('on', on); refreshBar(); };
+      cb.addEventListener('change', () => toggle(cb.checked));
+      row.addEventListener('click', e => { if (inC || e.target === cb) return; toggle(!cb.checked); });
+      list.appendChild(row);
+    }
+    async function run(append) {
+      const my = ++seqN;
+      if (!append) { items = []; nextStart = -1; list.innerHTML = '<p class="hint">Looking for layers in this view…</p>'; more.hidden = true; }
+      try {
+        const term = q.value.trim();
+        const qstr = (term ? term + ' AND ' : '') + '(type:"Feature Service" OR type:"Map Service") AND -type:"Vector Tile Service"';
+        const u = 'https://www.arcgis.com/sharing/rest/search?f=json&num=25&start=' + (append ? nextStart : 1) + '&sortField=numViews&sortOrder=desc&bbox=' + encodeURIComponent(bbox) + '&q=' + encodeURIComponent(qstr);
+        const r = await fetch(u); const d = await r.json();
+        if (my !== seqN) return;
+        if (d.error) throw new Error(d.error.message || 'Search failed.');
+        const got = (d.results || []).filter(it => it.url && !items.some(x => x.id === it.id));
+        if (!append) list.innerHTML = '';
+        if (!append && !got.length) list.innerHTML = '<p class="hint">No public layers were found in this view. Zoom out or clear the search words and try again.</p>';
+        got.forEach(it => { items.push(it); addRow(it); });
+        nextStart = d.nextStart > 0 ? d.nextStart : -1; more.hidden = nextStart < 0;
+        refreshBar();
+      } catch (e) { if (my === seqN) list.innerHTML = '<p class="hint">Could not search ArcGIS Online: ' + esc(e.message || e) + '</p>'; }
+    }
+    $('#btnInView').addEventListener('click', () => {
+      const b = map.getBounds();
+      bbox = [clampLng(b.getWest()), clampLat(b.getSouth()), clampLng(b.getEast()), clampLat(b.getNorth())].map(v => v.toFixed(5)).join(',');
+      ext.textContent = 'View: ' + bbox.split(',').map(v => Number(v).toFixed(3)).join(', ');
+      sel.clear(); q.value = ''; modal.hidden = false; run(false);
+    });
+    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { sel.clear(); run(false); }, 450); });
+    more.addEventListener('click', () => run(true));
+    all.addEventListener('change', () => {
+      items.forEach(it => { if (!have(it)) { if (all.checked) sel.add(it.id); else sel.delete(it.id); } });
+      list.innerHTML = ''; items.forEach(addRow); refreshBar();
+    });
+    addB.addEventListener('click', async () => {
+      const chosen = items.filter(it => sel.has(it.id) && !have(it)); if (!chosen.length) return;
+      addB.disabled = true; busy(1); setMsg('Adding ' + chosen.length + ' layer(s) to Contents…');
+      let added = 0; const failed = [];
+      for (const it of chosen) {
+        try {
+          const url = normalizeUrl(it.url), meta = await arcRequest(url, { f: 'json' }), metas = [];
+          if (Array.isArray(meta.fields)) metas.push([url, meta]);
+          else if (Array.isArray(meta.layers)) {
+            for (const l of meta.layers.filter(l => !l.subLayerIds || !l.subLayerIds.length).slice(0, 20)) {
+              try { metas.push([url + '/' + l.id, await arcRequest(url + '/' + l.id, { f: 'json' })]); } catch (e) { /* skip this sub-layer */ }
+            }
+          }
+          let first = true, got = 0;
+          for (const [u, m] of metas) {
+            try {
+              const before = layers.length; await addLayer(u, m, false);
+              if (layers.length > before) { got++; if (first) { setLayerVisible(layers[layers.length - 1], true); first = false; } }
+            } catch (e) { /* tables / non-queryable layers are skipped */ }
+          }
+          if (got) added += got; else failed.push(it.title);
+        } catch (e) { failed.push(it.title); }
+      }
+      busy(-1); renderContents(); renderTable();
+      chosen.forEach(it => sel.delete(it.id));
+      if (added) { modal.hidden = true; toast(added + ' layer' + (added === 1 ? '' : 's') + ' added to Contents.' + (failed.length ? ' Could not add: ' + failed.join(', ') + '.' : '') + ' Only the first layer of each service is switched on; tick the others in Contents to draw them.'); }
+      else toast('Nothing could be added' + (failed.length ? ' (' + failed.join(', ') + ')' : '') + '. These layers may be private or not support queries.', 'err');
+      setMsg(''); list.innerHTML = ''; items.forEach(addRow); refreshBar();
+    });
   })();
   $('#urlInput').addEventListener('keydown', e => { if (e.key === 'Enter') addFromInput(); });
   $('#btnZoomLayer').addEventListener('click', () => { const l = activeLayer(); if (l) zoomToLayer(l); else toast('Add a layer first.', 'warn'); });
