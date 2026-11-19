@@ -96,6 +96,9 @@ button{cursor:pointer}
 .find-item.vw.have{opacity:.6;cursor:default}
 .find-item .fi-tag{display:inline-block;font-size:11px;font-weight:600;color:#0b5d56;background:#e6f2ef;border-radius:999px;padding:1px 8px}
 #viewMore{margin:8px auto 0;display:block}
+.vw-grp{margin-bottom:10px}
+.vw-gh{position:sticky;top:0;z-index:1;background:var(--panel,#fff);padding:6px 2px 4px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#0b5d56;border-bottom:1px solid var(--line)}
+.vw-gh span{color:var(--ink-2);font-weight:600;margin-left:4px}
 .only-narrow{display:none}
 
 /* ---------- workspace ---------- */
@@ -1392,7 +1395,7 @@ html.unlocked #gate{display:none}
       <button class="tool" id="btnLoad" data-icon="plug" title="Load symbology files and your own tools (plugins), or any data file">Load tools</button>
     </div><div class="grp-cap">Load</div></div>
     <div class="grp"><div class="grp-btns">
-      <button class="tool" id="btnInView" data-icon="inview" title="List every public layer that covers the current map view, tick the ones you want, and add them to Contents">Layers in view</button>
+      <button class="tool" id="btnInView" data-icon="inview" title="List the public layers that really have data in the current map view, tick the ones you want, and add them to Contents">Layers in view</button>
     </div><div class="grp-cap">Discover</div></div>
     <div class="grp" id="grpLoaded" hidden><div class="grp-btns" id="loadedBtns"></div><div class="grp-cap">Loaded tools</div></div>
     <div class="grp"><div class="grp-btns">
@@ -1643,8 +1646,9 @@ html.unlocked #gate{display:none}
         <span id="viewCount">0 selected</span>
         <span class="vw-ext" id="viewExtent"></span>
       </div>
+      <p class="hint" id="viewStatus"></p>
       <div class="find-results" id="viewResults"></div>
-      <button class="btn" type="button" id="viewMore" hidden>Load more</button>
+      <button class="btn" type="button" id="viewMore" hidden>Search more</button>
     </div>
     <div class="modal-foot"><span class="sp"></span><button class="btn" data-close>Close</button><button class="btn primary" id="viewAdd" disabled>Add to Contents</button></div>
   </div>
@@ -2805,12 +2809,26 @@ const GGCore = (function () {
     if (lyr && lyr.id !== activeId) setActive(lyr.id);
     renderPicks(); buildHandles(); syncHandUi(); refreshTableSel();
   }
+  /* Features drawn on the map are simplified (generalised) to keep panning fast, which makes polygon
+     edges drift and cross. Before saving selected features, fetch their exact full-detail shapes. */
+  async function upgradeFull(lyr, signal) {
+    if (!lyr || lyr.manual || !lyr.picked || !lyr.picked.size) return;
+    const need = Array.from(lyr.picked).filter(k => /^\d+$/.test(k) && lyr.pcache.get(k) && !lyr.pcache.get(k).__full);
+    const chunk = Math.max(1, Math.min(lyr.maxRec || 1000, 300));
+    for (let i = 0; i < need.length; i += chunk) {
+      try {
+        const res = await queryFeatures(lyr, { objectIds: need.slice(i, i + chunk).join(','), outFields: '*', returnGeometry: true, outSR: 4326 }, signal);
+        res.features.forEach(f => { const k = fkey(lyr, f); if (lyr.pcache.has(k)) { f.__full = true; lyr.pcache.set(k, f); } });
+      } catch (e) { if (e && e.name === 'AbortError') throw e; /* keep the simplified copy for this batch */ }
+    }
+  }
   function pickFeatures(lyr, keys, mode) {
     layers.forEach(l => { if (l !== lyr && l.picked) l.picked.clear(); });
     if (mode === 'replace') lyr.picked.clear();
     if (!lyr.manual) { const m = new Map(layerPairs(lyr)); keys.forEach(k => { const f = m.get(k) || lyr.pcache.get(k); if (f) lyr.pcache.set(k, f); }); keys = keys.filter(k => lyr.pcache.has(k)); }
     keys.forEach(k => { if (mode === 'toggle' && lyr.picked.has(k)) lyr.picked.delete(k); else lyr.picked.add(k); });
     afterPick(lyr);
+    if (!lyr.manual) upgradeFull(lyr).then(() => { if (lyr.picked.size) renderPicks(); }).catch(() => {});
   }
   function clearPicks() { layers.forEach(l => { if (l.picked) l.picked.clear(); }); renderPicks(); buildHandles(); syncHandUi(); refreshTableSel(); lgEmit('select', null); }
   function deletePicked() {
@@ -5148,7 +5166,7 @@ const GGCore = (function () {
           let feats, area = rawArea;
           if (lyr.manual) feats = (rawArea === 'picked' && lyr.picked.size) ? Array.from(lyr.picked).map(k => featByKey(lyr, k)).filter(Boolean) : Array.from(lyr.sel.values());
           else if (rawArea === 'trace' && lyr.sel.size) feats = Array.from(lyr.sel.values());
-          else if (rawArea === 'picked' && lyr.picked.size) feats = Array.from(lyr.picked).map(k => featByKey(lyr, k)).filter(Boolean);
+          else if (rawArea === 'picked' && lyr.picked.size) { await upgradeFull(lyr, signal); feats = Array.from(lyr.picked).map(k => featByKey(lyr, k)).filter(Boolean); }
           else {
             area = (rawArea === 'view' || rawArea === 'all' || (rawArea === 'box' && boxLayer)) ? rawArea : 'view';
             const filter = filterParams(lyr, area, o.useWhere && !!lyr.where);
@@ -5208,6 +5226,7 @@ const GGCore = (function () {
     try {
       let total, feats;
       if (o.area === 'trace' || o.area === 'picked') {
+        if (o.area === 'picked') { setExStatus('Fetching exact full-detail shapes…'); await upgradeFull(o.lyr, signal); }
         feats = o.area === 'picked' ? Array.from(o.lyr.picked).map(k => featByKey(o.lyr, k)).filter(Boolean) : Array.from(o.lyr.sel.values()); total = feats.length;
         if (!total) throw new Error(o.area === 'picked' ? 'No features are selected on this layer.' : 'Nothing is traced or drawn on this layer yet.');
       } else {
@@ -6062,91 +6081,178 @@ const GGCore = (function () {
   })();
   (function wireInView() {
     const modal = $('#viewModal'), q = $('#viewQ'), list = $('#viewResults'), all = $('#viewAll'), cnt = $('#viewCount'),
-          addB = $('#viewAdd'), more = $('#viewMore'), ext = $('#viewExtent');
-    const sel = new Set(); let items = [], seqN = 0, nextStart = -1, timer = null, bbox = '';
+          addB = $('#viewAdd'), more = $('#viewMore'), ext = $('#viewExtent'), st = $('#viewStatus');
+    const sel = new Set(); let rows = [], seqN = 0, nextStart = -1, timer = null, bbox = '';
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const root = u => String(u || '').toLowerCase().replace(/\/+$/, '');
-    const have = it => layers.some(l => !l.manual && l.url && root(l.url).indexOf(root(it.url)) === 0);
+    const have = r => layers.some(l => !l.manual && l.url && root(l.url) === root(r.url));
+    const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+    async function pool(arr, n, fn) {
+      let i = 0;
+      await Promise.all(Array.from({ length: Math.min(n, arr.length) }, async () => { while (i < arr.length) { const x = arr[i++]; await fn(x); } }));
+    }
     function refreshBar() {
-      const pick = items.filter(it => !have(it));
-      const n = pick.filter(it => sel.has(it.id)).length;
+      const pick = rows.filter(r => !have(r));
+      const n = pick.filter(r => sel.has(r.url)).length;
       all.checked = pick.length > 0 && n === pick.length; all.indeterminate = n > 0 && n < pick.length; all.disabled = !pick.length;
-      cnt.textContent = n + ' selected' + (items.length ? ' of ' + items.length + ' shown' : '');
+      cnt.textContent = n + ' selected' + (rows.length ? ' of ' + rows.length + ' found' : '');
       addB.disabled = n === 0;
     }
-    function addRow(it) {
-      const inC = have(it);
+    const GROUPS = [['parcel', 'Parcels'], ['address', 'Address points'], ['utility', 'Utilities'], ['other', 'Other layers']];
+    const CATS = [
+      ['parcel', /parcel|cadastr|propert|tax ?lot|lot ?line|tax ?map|\bplat\b|\blots?\b/i],
+      ['address', /address|\baddr\b|situs|geocod/i],
+      ['utility', /utilit|water|sewer|sanitary|storm|drain|\bgas\b|electric|\bpower\b|telecom|fiber|pipeline|hydrant|manhole|valve|culvert|\bcable\b|transformer|substation|\bmains?\b/i]
+    ];
+    const NOT_PARCEL = /plss|public land survey|township|range|section|state ?bound|county ?bound|jurisdiction|census|zip ?code|congress|school ?dist|municipal ?bound|city ?limit/i;
+    const catOf = r => {
+      const pick = txt => { for (const [k, re] of CATS) if (re.test(txt) && !(k === 'parcel' && NOT_PARCEL.test(txt))) return k; return ''; };
+      return pick(r.name || '') || pick(r.it.title || '') || 'other';
+    };
+    // how well a layer matches its group: a layer actually named "Parcels" with many features in view comes first
+    const scoreOf = r => {
+      let sc = 0;
+      if (r.cat !== 'other') { if (CATS.find(c => c[0] === r.cat)[1].test(r.name || '')) sc += 100; else sc += 40; }
+      if (/^(tax )?parcels?$|parcels?$|address points?$/i.test((r.name || '').trim())) sc += 30;
+      return sc + Math.min(20, Math.log10(r.count + 1) * 6);
+    };
+    function buildGroups() {
+      list.innerHTML = '';
+      GROUPS.forEach(([k, t]) => { const g = document.createElement('div'); g.className = 'vw-grp'; g.dataset.k = k; g.hidden = true; g.innerHTML = '<div class="vw-gh">' + t + '<span></span></div>'; list.appendChild(g); });
+    }
+    function renderAll() { buildGroups(); rows.forEach(addRow); }
+    function addRow(r) {
+      const inC = have(r), it = r.it; r.cat = r.cat || catOf(r);
       const thumb = it.thumbnail ? 'https://www.arcgis.com/sharing/rest/content/items/' + it.id + '/info/' + it.thumbnail + '?w=88' : '';
-      const row = document.createElement('div'); row.className = 'find-item vw' + (inC ? ' have' : '') + (sel.has(it.id) ? ' on' : '');
-      row.innerHTML = '<input type="checkbox" class="vw-chk" aria-label="Select layer"' + (inC ? ' disabled' : '') + (sel.has(it.id) ? ' checked' : '') + '>' +
+      const title = r.name && r.name !== it.title ? it.title + ' › ' + r.name : it.title;
+      const row = document.createElement('div'); row.className = 'find-item vw' + (inC ? ' have' : '') + (sel.has(r.url) ? ' on' : '');
+      row.innerHTML = '<input type="checkbox" class="vw-chk" aria-label="Select layer"' + (inC ? ' disabled' : '') + (sel.has(r.url) ? ' checked' : '') + '>' +
         '<img loading="lazy" src="' + esc(thumb) + '" onerror="this.style.visibility=\'hidden\'" alt="">' +
-        '<div class="fi-body"><div class="fi-title">' + esc(it.title) + (inC ? ' <span class="fi-tag">In Contents</span>' : '') + '</div>' +
-        '<div class="fi-meta"><span>' + esc(it.type) + '</span><span>by ' + esc(it.owner) + '</span>' + (it.numViews ? '<span>' + nf(it.numViews) + ' views</span>' : '') + '</div>' +
+        '<div class="fi-body"><div class="fi-title">' + esc(title) + (inC ? ' <span class="fi-tag">In Contents</span>' : '') + '</div>' +
+        '<div class="fi-meta"><span><b>' + nf(r.count) + '</b> feature' + (r.count === 1 ? '' : 's') + ' in this view</span><span>by ' + esc(it.owner) + '</span></div>' +
         (it.snippet ? '<div class="fi-snippet">' + esc(it.snippet) + '</div>' : '') + '</div>';
       const cb = row.querySelector('input');
-      const toggle = on => { if (on) sel.add(it.id); else sel.delete(it.id); cb.checked = on; row.classList.toggle('on', on); refreshBar(); };
+      const toggle = on => { if (on) sel.add(r.url); else sel.delete(r.url); cb.checked = on; row.classList.toggle('on', on); refreshBar(); };
       cb.addEventListener('change', () => toggle(cb.checked));
       row.addEventListener('click', e => { if (inC || e.target === cb) return; toggle(!cb.checked); });
-      list.appendChild(row);
+      const g = list.querySelector('[data-k="' + r.cat + '"]') || list.lastElementChild;
+      row.dataset.score = scoreOf(r);
+      let before = null;
+      for (let i = 1; i < g.children.length; i++) { if (Number(g.children[i].dataset.score) < Number(row.dataset.score)) { before = g.children[i]; break; } }
+      g.hidden = false; g.insertBefore(row, before); g.querySelector('.vw-gh span').textContent = ' · ' + (g.children.length - 1);
     }
-    async function run(append) {
-      const my = ++seqN;
-      if (!append) { items = []; nextStart = -1; list.innerHTML = '<p class="hint">Looking for layers in this view…</p>'; more.hidden = true; }
-      try {
-        const term = q.value.trim();
-        const qstr = (term ? term + ' AND ' : '') + '(type:"Feature Service" OR type:"Map Service") AND -type:"Vector Tile Service"';
-        const u = 'https://www.arcgis.com/sharing/rest/search?f=json&num=25&start=' + (append ? nextStart : 1) + '&sortField=numViews&sortOrder=desc&bbox=' + encodeURIComponent(bbox) + '&q=' + encodeURIComponent(qstr);
-        const r = await fetch(u); const d = await r.json();
+    // Real check: how many features of this layer lie inside the current map view (0 or an error = not here)
+    async function countInView(u) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const c = await withTimeout(arcRequest(u + '/query', { where: '1=1', geometry: bbox, geometryType: 'esriGeometryEnvelope', inSR: 4326, spatialRel: 'esriSpatialRelIntersects', returnCountOnly: true }), 14000);
+          return typeof c.count === 'number' ? c.count : 0;
+        } catch (e) { if (!/timeout/i.test(String(e && e.message))) return 0; }   // slow big parcel servers get a second try
+      }
+      return 0;
+    }
+    const vcache = new Map();   // bbox + service -> verified layers, so re-opening the same view is instant
+    async function verifyItem(it) {
+      const ck = bbox + '|' + it.url;
+      if (vcache.has(ck)) return vcache.get(ck).map(o => Object.assign({ it }, o));
+      const url = normalizeUrl(it.url); let meta;
+      try { meta = await withTimeout(arcRequest(url, { f: 'json' }), 12000); } catch (e) { return []; }
+      let targets = [];
+      if (Array.isArray(meta.fields)) targets = [{ u: url, name: meta.name || '' }];
+      else if (Array.isArray(meta.layers)) targets = meta.layers.filter(l => !l.subLayerIds || !l.subLayerIds.length).slice(0, 12).map(l => ({ u: url + '/' + l.id, name: l.name }));
+      const out = [];
+      await Promise.all(targets.map(async t => { const c = await countInView(t.u); if (c > 0) out.push({ url: t.u, name: t.name, count: c }); }));
+      vcache.set(ck, out);
+      return out.map(o => Object.assign({ it }, o));
+    }
+    const termQ = t => { const c = t.replace(/["\\]/g, ' ').trim(); return '(title:"' + c + '" OR tags:"' + c + '" OR ' + c + ')'; };
+    const TYPE_Q = '(type:"Feature Service" OR type:"Map Service") AND -type:"Vector Tile Service"';
+    const PRIORITY_Q = [
+      '(title:parcels OR title:parcel OR title:"tax parcels" OR title:cadastral OR tags:parcels OR parcels OR "tax parcel")',
+      '(title:"address points" OR title:"address point" OR title:addresses OR tags:"address points" OR "site address")',
+      '(title:utilities OR title:"water main" OR title:sewer OR title:"storm sewer" OR title:hydrants OR title:"gas main" OR utilities OR "water lines")'
+    ];
+    async function searchPage(qs, start, num, byViews) {
+      const u = 'https://www.arcgis.com/sharing/rest/search?f=json&num=' + num + '&start=' + start + (byViews ? '&sortField=numViews&sortOrder=desc' : '') + '&bbox=' + encodeURIComponent(bbox) + '&q=' + encodeURIComponent(qs);
+      const d = await withTimeout(fetch(u).then(r => r.json()), 15000);
+      if (d.error) throw new Error(d.error.message || 'Search failed.');
+      return d;
+    }
+    let seenItems = new Set(), checked = 0;
+    function progress(my, phase) { if (my === seqN) { st.textContent = phase + ' · ' + checked + ' services checked · ' + rows.length + ' layer' + (rows.length === 1 ? '' : 's') + ' found'; refreshBar(); } }
+    async function verifyAll(my, items, phase) {
+      await pool(items, 8, async it => {
         if (my !== seqN) return;
-        if (d.error) throw new Error(d.error.message || 'Search failed.');
-        const got = (d.results || []).filter(it => it.url && !items.some(x => x.id === it.id));
-        if (!append) list.innerHTML = '';
-        if (!append && !got.length) list.innerHTML = '<p class="hint">No public layers were found in this view. Zoom out or clear the search words and try again.</p>';
-        got.forEach(it => { items.push(it); addRow(it); });
-        nextStart = d.nextStart > 0 ? d.nextStart : -1; more.hidden = nextStart < 0;
-        refreshBar();
-      } catch (e) { if (my === seqN) list.innerHTML = '<p class="hint">Could not search ArcGIS Online: ' + esc(e.message || e) + '</p>'; }
+        const v = await verifyItem(it); checked++;
+        if (my !== seqN) return;
+        v.forEach(r => { if (!rows.some(x => x.url === r.url)) { rows.push(r); addRow(r); } });
+        progress(my, phase);
+      });
+    }
+    async function scanGeneral(my, target) {
+      const term = q.value.trim(); let found0 = rows.length, pages = 0; more.hidden = true;
+      while (my === seqN && rows.length - found0 < target && pages < 8 && nextStart > 0) {
+        let d;
+        try { d = await searchPage((term ? termQ(term) + ' AND ' : '') + TYPE_Q, nextStart, 25, !term); }
+        catch (e) { if (my === seqN) st.textContent = 'Could not search ArcGIS Online: ' + (e.message || e); return; }
+        nextStart = d.nextStart > 0 ? d.nextStart : -1; pages++;
+        const fresh = (d.results || []).filter(it => it.url && !seenItems.has(it.id));
+        fresh.forEach(it => seenItems.add(it.id));
+        await verifyAll(my, fresh, 'Loading the remaining layers');
+      }
+      if (my !== seqN) return;
+      st.textContent = rows.length ? 'Showing ' + rows.length + ' layer' + (rows.length === 1 ? '' : 's') + ' that really have data in this view.' : 'No public layer with data was found in this view. Zoom out a little, or clear the search words, and try again.';
+      more.hidden = nextStart < 0; refreshBar();
+    }
+    async function run() {
+      const my = ++seqN; rows = []; nextStart = 1; seenItems = new Set(); checked = 0; buildGroups(); more.hidden = true; refreshBar();
+      st.textContent = 'Looking for parcels, address points and utilities first…';
+      {
+        // 1) priority searches (or the typed word) run in parallel, best-match AND most-viewed, then are checked first
+        const term = q.value.trim(), pq = term ? [termQ(term)] : PRIORITY_Q;
+        const jobs = [];
+        pq.forEach(t => { jobs.push(searchPage(t + ' AND ' + TYPE_Q, 1, 40, false)); jobs.push(searchPage(t + ' AND ' + TYPE_Q, 1, 40, true)); });
+        const lists = await Promise.all(jobs.map(j => j.then(d => d.results || []).catch(() => [])));
+        if (my !== seqN) return;
+        const pri = [];
+        // interleave so that every topic (parcels / addresses / utilities) is checked early
+        for (let i = 0; i < 40; i++) lists.forEach(l => { const it = l[i]; if (it && it.url && !seenItems.has(it.id)) { seenItems.add(it.id); pri.push(it); } });
+        await verifyAll(my, pri, term ? 'Best matches for “' + term + '”' : 'Parcels, address points & utilities');
+        if (my !== seqN) return;
+      }
+      // 2) then everything else, loaded automatically
+      st.textContent = 'Loading the remaining layers…';
+      await scanGeneral(my, 15);
     }
     $('#btnInView').addEventListener('click', () => {
       const b = map.getBounds();
-      bbox = [clampLng(b.getWest()), clampLat(b.getSouth()), clampLng(b.getEast()), clampLat(b.getNorth())].map(v => v.toFixed(5)).join(',');
+      bbox = [clampLng(b.getWest()), clampLat(b.getSouth()), clampLng(b.getEast()), clampLat(b.getNorth())].map(v => v.toFixed(6)).join(',');
       ext.textContent = 'View: ' + bbox.split(',').map(v => Number(v).toFixed(3)).join(', ');
-      sel.clear(); q.value = ''; modal.hidden = false; run(false);
+      sel.clear(); q.value = ''; modal.hidden = false; run();
     });
-    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { sel.clear(); run(false); }, 450); });
-    more.addEventListener('click', () => run(true));
+    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { sel.clear(); run(); }, 500); });
+    more.addEventListener('click', () => { const my = ++seqN; scanGeneral(my, 15); });
     all.addEventListener('change', () => {
-      items.forEach(it => { if (!have(it)) { if (all.checked) sel.add(it.id); else sel.delete(it.id); } });
-      list.innerHTML = ''; items.forEach(addRow); refreshBar();
+      rows.forEach(r => { if (!have(r)) { if (all.checked) sel.add(r.url); else sel.delete(r.url); } });
+      renderAll(); refreshBar();
     });
     addB.addEventListener('click', async () => {
-      const chosen = items.filter(it => sel.has(it.id) && !have(it)); if (!chosen.length) return;
-      addB.disabled = true; busy(1); setMsg('Adding ' + chosen.length + ' layer(s) to Contents…');
-      let added = 0; const failed = [];
-      for (const it of chosen) {
+      const chosen = rows.filter(r => sel.has(r.url) && !have(r)); if (!chosen.length) return;
+      seqN++; addB.disabled = true; busy(1); setMsg('Adding ' + chosen.length + ' layer(s) to Contents…');
+      const keep = { c: map.getCenter(), z: map.getZoom() }; let added = 0; const failed = [];
+      for (const r of chosen) {
         try {
-          const url = normalizeUrl(it.url), meta = await arcRequest(url, { f: 'json' }), metas = [];
-          if (Array.isArray(meta.fields)) metas.push([url, meta]);
-          else if (Array.isArray(meta.layers)) {
-            for (const l of meta.layers.filter(l => !l.subLayerIds || !l.subLayerIds.length).slice(0, 20)) {
-              try { metas.push([url + '/' + l.id, await arcRequest(url + '/' + l.id, { f: 'json' })]); } catch (e) { /* skip this sub-layer */ }
-            }
-          }
-          let first = true, got = 0;
-          for (const [u, m] of metas) {
-            try {
-              const before = layers.length; await addLayer(u, m, false);
-              if (layers.length > before) { got++; if (first) { setLayerVisible(layers[layers.length - 1], true); first = false; } }
-            } catch (e) { /* tables / non-queryable layers are skipped */ }
-          }
-          if (got) added += got; else failed.push(it.title);
-        } catch (e) { failed.push(it.title); }
+          const meta = await arcRequest(r.url, { f: 'json' }), before = layers.length;
+          await addLayer(r.url, meta, false);
+          if (layers.length > before) { added++; if (added <= 10) setLayerVisible(layers[layers.length - 1], true); }
+        } catch (e) { failed.push(r.name || r.it.title); }
       }
-      busy(-1); renderContents(); renderTable();
-      chosen.forEach(it => sel.delete(it.id));
-      if (added) { modal.hidden = true; toast(added + ' layer' + (added === 1 ? '' : 's') + ' added to Contents.' + (failed.length ? ' Could not add: ' + failed.join(', ') + '.' : '') + ' Only the first layer of each service is switched on; tick the others in Contents to draw them.'); }
-      else toast('Nothing could be added' + (failed.length ? ' (' + failed.join(', ') + ')' : '') + '. These layers may be private or not support queries.', 'err');
-      setMsg(''); list.innerHTML = ''; items.forEach(addRow); refreshBar();
+      map.setView(keep.c, keep.z, { animate: false });   // adding layers never moves the map
+      busy(-1); setMsg(''); renderContents(); renderTable();
+      chosen.forEach(r => sel.delete(r.url));
+      if (added) { modal.hidden = true; toast(added + ' layer' + (added === 1 ? '' : 's') + ' added and switched on for this view.' + (failed.length ? ' Could not add: ' + failed.join(', ') + '.' : '')); }
+      else toast('Nothing could be added (' + failed.join(', ') + '). These layers may be private or not support queries.', 'err');
+      renderAll(); refreshBar();
     });
   })();
   $('#urlInput').addEventListener('keydown', e => { if (e.key === 'Enter') addFromInput(); });
@@ -6837,12 +6943,12 @@ const GGCore = (function () {
     ].join('\n');
 
     /* ----- tools (plugins) ----- */
-    const info = l => ({ id: l.id, name: l.name, kind: gkind(l), visible: !!l.visible, editable: !!l.manual, style: Object.assign({}, l.style), fields: (l.fields || []).map(f => f.name) });
+    const info = l => ({ id: l.id, name: l.name, kind: gkind(l), visible: !!l.visible, editable: !!l.manual, url: l.manual ? '' : (l.url || ''), style: Object.assign({}, l.style), fields: (l.fields || []).map(f => f.name) });
     const lgShared = {}, lgScripts = {};
     const LGAPI = {
       version: 2, map, L, toast, setMsg, download,
       /* v2: everything a future tool file needs, so the page itself never has to be edited again */
-      has: name => ['snap', 'panel', 'ui', 'events', 'store', 'loadScript', 'provide'].indexOf(name) >= 0,
+      has: name => ['snap', 'panel', 'ui', 'events', 'store', 'loadScript', 'provide', 'addService'].indexOf(name) >= 0,
       snap: LGSnap, panel: lgMakePanel,
       on: (name, fn) => { (lgHandlers[name] = lgHandlers[name] || []).push(fn); },
       off: (name, fn) => { const a = lgHandlers[name]; if (a) { const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); } },
@@ -6857,6 +6963,30 @@ const GGCore = (function () {
       features: id => { const l = byId(id); if (!l) return []; return l.manual ? Array.from(l.sel.values()) : (Array.isArray(l.loaded) ? l.loaded : (l.loaded && l.loaded.features) || []); },
       setStyle: (id, s) => { const l = byId(id); if (!l) throw new Error('No layer with id ' + id); Object.assign(l.style, cleanStyle(s)); restyle(l); renderContents(); },
       zoomTo: id => { const l = byId(id); return l ? zoomToLayer(l) : undefined; },
+      /* v2.1: add an ArcGIS service (or one layer) to Contents without moving the map.
+         LG.addService(url, {bounds, onlyInView = true}) -> {added: [layer names], skipped: n, failed: [reasons]} */
+      addService: async (url, o) => {
+        o = o || {}; const base = normalizeUrl(url), b = o.bounds || map.getBounds();
+        const box = [clampLng(b.getWest()), clampLat(b.getSouth()), clampLng(b.getEast()), clampLat(b.getNorth())].join(',');
+        const keep = { c: map.getCenter(), z: map.getZoom() }, out = { added: [], skipped: 0, failed: [] };
+        const count = async u => { try { const c = await arcRequest(u + '/query', { where: '1=1', geometry: box, geometryType: 'esriGeometryEnvelope', inSR: 4326, spatialRel: 'esriSpatialRelIntersects', returnCountOnly: true }); return typeof c.count === 'number' ? c.count : -1; } catch (e) { return -1; } };
+        const meta = await arcRequest(base, { f: 'json' }), metas = [];
+        if (Array.isArray(meta.fields)) metas.push([base, meta]);
+        else if (Array.isArray(meta.layers)) {
+          for (const l of meta.layers.filter(l => !l.subLayerIds || !l.subLayerIds.length).slice(0, 20)) {
+            try { metas.push([base + '/' + l.id, await arcRequest(base + '/' + l.id, { f: 'json' })]); } catch (e) { /* skip */ }
+          }
+        }
+        for (const [u, m] of metas) {
+          if (o.onlyInView !== false && await count(u) === 0) { out.skipped++; continue; }
+          try {
+            const before = layers.length; await addLayer(u, m, false);
+            if (layers.length > before) { const lyr = layers[layers.length - 1]; out.added.push(lyr.name); if (out.added.length <= 10) setLayerVisible(lyr, true); }
+          } catch (e) { out.failed.push(e.message || String(e)); }
+        }
+        map.setView(keep.c, keep.z, { animate: false });
+        renderContents(); renderTable(); return out;
+      },
       addGeoJSON: (gj, name) => {
         const feats = !gj ? [] : gj.type === 'FeatureCollection' ? gj.features : gj.type === 'Feature' ? [gj] : gj.coordinates || gj.geometries ? [{ type: 'Feature', geometry: gj, properties: {} }] : [];
         const r = window.__lgAddFeatures && window.__lgAddFeatures({ name: name || 'Tool layer', kind: 'GeoJSON', features: feats });
