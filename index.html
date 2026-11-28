@@ -1925,4 +1925,12 @@ const st=[],sv=g.save,rs=g.restore;g.save=function(){st.push(cur);sv.call(this)}
 patch(ctx);
 })();
 </script>
+<style>
+/* phones: no player bar on the normal screen; in full screen it shows and stays while playing */
+@media(max-width:900px),(pointer:coarse){
+#stage:not(:fullscreen) #pc{display:none}
+#stage:fullscreen #pc,#stage:fullscreen #pc.hide{display:flex;opacity:1;pointer-events:auto}
+#stage.pfs #pc,#stage.pfs #pc.hide{display:flex;opacity:1;pointer-events:auto;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+}
+</style>
 </body></html>
