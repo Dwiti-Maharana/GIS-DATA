@@ -110,7 +110,7 @@ label.f input:not([type=range]):not([type=checkbox]),label.f select,label.f text
 .xr select,.xr input:not([type=checkbox]){width:100%;background:var(--p2);border:1px solid var(--bd);border-radius:6px;padding:7px}.xrw small,.xv{color:var(--mu)}.xck{display:flex;gap:8px;align-items:center}
 .xn{color:var(--mu);margin:14px 0 0;font-size:12px}.xf{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--bd);flex-wrap:wrap}.xf #xs{flex:1;min-width:180px;color:var(--mu)}.xf button{padding:8px 16px}
 @media(max-width:700px){.xm{flex-direction:column}.xl{width:auto;border-right:0;border-bottom:1px solid var(--bd);display:flex;gap:6px;overflow-x:auto;flex:none}.xl h5{display:none}.xl button{width:auto;white-space:nowrap;margin:0;flex:none}.xrw{grid-template-columns:96px 1fr auto}.xr select,.xr input:not([type=checkbox]){font-size:16px}}
-#stage{position:relative}#snp{position:absolute;right:10px;top:10px;z-index:5;font-weight:600}
+#stage{position:relative}#pf,#snp{min-width:40px;font-size:16px}
 #snc{position:fixed;left:306px;top:62px;z-index:60;display:flex;gap:10px;align-items:center;background:var(--p);border:1px solid var(--bd);border-radius:12px;padding:8px 30px 8px 8px;box-shadow:0 10px 40px #0007;max-width:min(92vw,360px);animation:snin .2s}
 #snc img{height:84px;width:auto;max-width:90px;object-fit:contain;border-radius:6px;background:#000;flex:none}
 .snb{display:flex;flex-direction:column;gap:4px;min-width:0}.snb small{color:var(--mu)}.sng{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}.sng button{padding:4px 8px;font-size:12px;min-height:0}
@@ -162,10 +162,12 @@ select{background-color:var(--p2);color:var(--tx);border:1px solid var(--bd);bor
 select option,select optgroup{background:var(--p);color:var(--tx)}
 .rcp select{width:100%;min-width:0;padding:7px 8px;font-size:12px}
 .rcp .sl{display:flex;flex-direction:column;gap:3px;color:var(--mu);font-size:11px;min-width:0}
-#fsb{position:absolute;right:122px;top:10px;z-index:5;font-weight:600}
+#fsb{display:none;position:absolute;right:10px;top:10px;z-index:5;font-weight:600;min-width:40px}
+#stage:fullscreen #fsb{display:block}
+#stage:-webkit-full-screen #fsb{display:block}
 #stage:fullscreen,#stage:-webkit-full-screen{background:#000}
 #stage:fullscreen canvas{border-radius:0;box-shadow:none;cursor:pointer}
-#stage:fullscreen #snp{display:none}#stage:fullscreen #fsb{opacity:.35}#stage:fullscreen #fsb:hover{opacity:1}
+#stage:fullscreen #fsb{opacity:.35}#stage:fullscreen #fsb:hover{opacity:1}
 #pc{position:absolute;left:0;right:0;bottom:0;z-index:6;padding:20px 12px 8px;background:linear-gradient(transparent,rgba(0,0,0,.75));display:flex;flex-direction:column;gap:5px;color:#fff;transition:opacity .25s}
 #pc.hide{opacity:0;pointer-events:none}
 #pcs{width:100%;margin:0;height:16px;accent-color:#6d4aff;cursor:pointer}
@@ -210,11 +212,11 @@ select option,select optgroup{background:var(--p);color:var(--tx)}
 <button id="th" title="Toggle theme">◐</button><button class="pr" id="ex">⬇ Export</button></header>
 <main>
 <aside id="L"><div class="tabs"><button data-t="media">Media</button><button data-t="text">Text</button><button data-t="fx">Effects</button><button data-t="audio">Audio</button><button data-t="rec">⏺ Record</button><button data-t="tools" title="Load your own custom tools">🧩 Load Tools</button></div><div id="pane"></div></aside>
-<div id="stage"><canvas id="cv"></canvas><button id="fsb" title="Full screen preview (F)">⛶ Full screen</button><button id="snp" title="Take a snapshot of the preview (Ctrl+Alt+S)">📷 Snapshot</button><div id="pc"><input type="range" id="pcs" min="0" max="1000" step="any" value="0" title="Seek"><div id="pcb"><button data-pc="start" title="Go to start">⏮</button><button data-pc="b5" title="Back 5 seconds">⏪ 5s</button><button data-pc="pp" id="pcp" title="Play / pause">▶</button><button data-pc="f5" title="Forward 5 seconds">5s ⏩</button><button data-pc="end" title="Go to end">⏭</button><button data-pc="fb" title="Previous frame">◂|</button><button data-pc="ff" title="Next frame">|▸</button><span class="t" id="pct">0:00.0 / 0:00.0</span><button data-pc="loop" id="pcl" title="Loop playback">🔁</button><button data-pc="mute" id="pcm" title="Mute / unmute everything">🔊</button></div></div></div>
+<div id="stage"><canvas id="cv"></canvas><button id="fsb" title="Exit full screen" aria-label="Exit full screen">✕</button><div id="pc"><input type="range" id="pcs" min="0" max="1000" step="any" value="0" title="Seek"><div id="pcb"><button data-pc="start" title="Go to start">⏮</button><button data-pc="b5" title="Back 5 seconds">⏪ 5s</button><button data-pc="pp" id="pcp" title="Play / pause">▶</button><button data-pc="f5" title="Forward 5 seconds">5s ⏩</button><button data-pc="end" title="Go to end">⏭</button><button data-pc="fb" title="Previous frame">◂|</button><button data-pc="ff" title="Next frame">|▸</button><span class="t" id="pct">0:00.0 / 0:00.0</span><button data-pc="loop" id="pcl" title="Loop playback">🔁</button><button data-pc="mute" id="pcm" title="Mute / unmute everything">🔊</button></div></div></div>
 <aside id="ins"></aside>
 </main>
 <section id="tl">
-<div class="tb"><button id="st" title="Go to start">⏮</button><button id="pp" class="pr" title="Play / pause (Space)">▶</button><button id="pf" title="Play in full screen (F)">⛶ Full screen</button><span id="tm">0:00.0 / 0:00.0</span>
+<div class="tb"><button id="st" title="Go to start">⏮</button><button id="pp" class="pr" title="Play / pause (Space)">▶</button><button id="pf" title="Play in full screen (F)" aria-label="Full screen">⛶</button><button id="snp" title="Take a snapshot of the preview (Ctrl+Alt+S)" aria-label="Snapshot">📷</button><span id="tm">0:00.0 / 0:00.0</span>
 <button id="sp" title="Split at playhead (S)">✂ Split</button><button id="de" title="Delete (Del)">🗑 Delete</button><button id="du" title="Duplicate">⧉</button><button id="cp" title="Copy selected items (Ctrl+C)">⎘ Copy</button><button id="pa" title="Paste at the playhead (Ctrl+V)" disabled>📋 Paste</button><button id="cs" title="Copy settings of the selected item (Ctrl+Alt+C)">⚙ Copy settings</button><button id="ps" title="Paste settings onto the selected items (Ctrl+Alt+V)" disabled>⚙ Paste settings</button><button id="ml" title="Move earlier">◀</button><button id="mr" title="Move later">▶</button><select id="spd" title="Speed of selected clip (slow motion / fast forward)"><option value="0.1">🐢 0.1×</option><option value="0.25">🐢 0.25×</option><option value="0.5">🐢 0.5×</option><option value="0.75">0.75×</option><option value="1" selected>⏱ 1× normal</option><option value="1.25">1.25×</option><option value="1.5">🐇 1.5×</option><option value="2">🐇 2×</option><option value="3">🐇 3×</option><option value="4">🐇 4×</option><option value="6">🐇 6×</option><option value="8">🐇 8×</option><option value="" id="spc" hidden></option></select><button id="un" title="Undo (Ctrl+Z)">↶ Undo</button><button id="re" title="Redo (Ctrl+Y)">↷</button><button id="snb" class="on" title="Magnetic snapping to playhead and clip edges">🧲 Snap</button><button id="mm" title="Select multiple clips: Ctrl/Shift-click, drag a box, or tap this then tap clips">☑ Multi</button><button id="al" title="Add a layer that can hold video, images, audio and text together">＋ Layer</button>
 <span class="sp"></span><button id="zo" title="Zoom out">−</button><input type="range" id="zm" min="0" max="1830" value="1195" title="Timeline zoom (Ctrl + scroll)"><button id="zi" title="Zoom in">+</button><button id="zf" title="Fit whole timeline">Fit</button></div>
 <div class="tw"><div class="lb"><div></div><div class="ltx">Text<span class="tc"><b data-tg="Th" title="Hide / show all text"></b></span></div><div class="lv">Video<span class="tc"><b data-tg="Vh" title="Hide / show video"></b><b data-tg="Vm" title="Mute / unmute video sound"></b></span></div><div class="la">Voice<span class="tc"><b data-tg="Am" title="Mute / unmute voice track"></b></span></div><div class="la">Music<span class="tc"><b data-tg="Mm" title="Mute / unmute music track"></b></span></div></div>
@@ -849,7 +851,7 @@ const rq=st.requestFullscreen||st.webkitRequestFullscreen;if(!rq)return toast('F
 Promise.resolve(rq.call(st)).then(()=>{if(playToo){if(S.t>=total()-.05)S.t=0;if(!S.play)play()}}).catch(()=>toast('Could not enter full screen'))}
 $('#fsb').onclick=()=>toggleFS(0);$('#pf').onclick=()=>toggleFS(1);
 cv.addEventListener('dblclick',()=>toggleFS(0));cv.addEventListener('click',()=>{if(fsEl())S.play?pause():play()});
-['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{$('#fsb').textContent=fsEl()?'✕ Exit full screen':'⛶ Full screen';setTimeout(fit,50)}));
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{setTimeout(fit,50)}));
 addEventListener('keydown',e=>{const tg=e.target;if((e.key=='f'||e.key=='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/TEXTAREA|SELECT|INPUT/.test(tg.tagName)&&$('#xd').hidden){e.preventDefault();toggleFS(1)}});
 /* ---------- touch gestures: swipe clip = scroll, long-press = move, pinch = zoom ---------- */
 const bdrag=(e,fn,end)=>{const b=e.target.closest&&e.target.closest('.blk'),r0=b&&b.getBoundingClientRect(),K=b&&b.dataset.k;let g=null,tip=null;
@@ -865,7 +867,7 @@ if(K=='text'){return !$('#rT').classList.contains('mt')&&y<(rt[0]||$('#rT')).get
 const pos=(ev,h)=>{if(!g||!ev)return;g.style.left=r0.left+(ev.clientX-e.clientX)+'px';g.style.top=r0.top+(ev.clientY-e.clientY)+'px';tip.textContent=h;tip.style.display=h?'block':'none';tip.style.left=ev.clientX+14+'px';tip.style.top=ev.clientY-32+'px';
 const sc=$('#sc'),sr=sc.getBoundingClientRect();if(ev.clientY<sr.top+28)sc.scrollTop-=10;else if(ev.clientY>sr.bottom-28)sc.scrollTop+=10;
 document.querySelectorAll('#in .row.dz').forEach(x=>x.classList.remove('dz'));const rw=rowsOf('#in .row').find(x=>inR(x,ev.clientY));if(rw)rw.classList.add('dz')};
-const f2=(dx,ev)=>{$('#in').classList.add('dg');const h=hintFor(ev);mk(ev);fn(dx,ev);pos(ev,h)},e2=()=>{if(g)g.remove();if(tip)tip.remove();$('#in').classList.remove('dg');document.querySelectorAll('#in .row.dz').forEach(x=>x.classList.remove('dz'));end&&end()};
+const f2=(dx,ev)=>{$('#in').classList.add('dg');if(K=='clip'||K=='ov')$('#in').classList.add('dgv');const h=hintFor(ev);mk(ev);fn(dx,ev);pos(ev,h)},e2=()=>{if(g)g.remove();if(tip)tip.remove();document.querySelectorAll('#in .row.dz').forEach(x=>x.classList.remove('dz'));end&&end();$('#in').classList.remove('dg','dgv')};
 return e.pointerType=='touch'?touchDrag(e,f2,e2):drag(e,f2,e2)};
 function touchDrag(e,fn,end){const sx=e.clientX,sy=e.clientY,sc=$('#sc'),sl=sc.scrollLeft,st=sc.scrollTop,id=e.pointerId;let mode=0;
 const tm=setTimeout(()=>{if(!mode&&!S.pinch){mode=2;$('#in').classList.add('mvmode');try{navigator.vibrate&&navigator.vibrate(18)}catch(x){}toast('Move mode: drag the clip')}},380);
@@ -1800,7 +1802,7 @@ renderPane();renderTL();
 const FL=['lh','lm','th','xm'],flags=()=>JSON.stringify(FL.map(k=>S[k]||{})),UF=new Map();
 const isX=t=>/^x\d+$/.test(t||'');
 const used=()=>({o:new Set([...S.ovs,...S.texts,...S.voices].map(x=>x.ly||0).filter(Boolean)),t:new Set(S.texts.filter(x=>!x.ly&&x.tl).map(x=>x.tl)),x:new Set(S.voices.filter(a=>!a.ly&&isX(a.tr)).map(a=>+a.tr.slice(1)))});
-const state=()=>{const u=used();return{ids:[...S.clips,...S.texts,...S.voices,...S.ovs].map(x=>x.id),keys:['o','t','x'].flatMap(k=>[...u[k]].map(n=>k+n))}};
+const state=()=>{const u=used();const all=[...S.clips,...S.texts,...S.voices,...S.ovs];return{ids:all.map(x=>x.id),pos:new Map(all.map(x=>[x.id,[x.start,x.ly||0,x.tl||0,x.tr||''].join()])),keys:['o','t','x'].flatMap(k=>[...u[k]].map(n=>k+n))}};
 /* renumber the layers that still hold something as 1, 2, 3 ... ; returns true if any layer was removed */
 function prune(){const u=used(),map=(set)=>new Map([...set].sort((a,b)=>a-b).map((n,i)=>[n,i+1])),O=map(u.o),T=map(u.t),X=map(u.x);
 if(O.size==(S.nl||0)&&T.size==(S.nt||0)&&X.size==(S.na||0))return false;
@@ -1813,7 +1815,7 @@ S.al=O.get(S.al)||0;S.nl=O.size;S.nt=T.size;S.na=X.size;return true}
 let prev=null;
 const _hist=hist;hist=function(){let done=false;
 if(prev){const now=state(),ids=new Set(now.ids),keys=new Set(now.keys);
-if(prev.ids.some(i=>!ids.has(i))||prev.keys.some(k=>!keys.has(k))){const before=flags(),old=HS.cur;if(prune()){done=true;UF.set(old,before);UF.set(snap(),flags())}}}
+if(prev.ids.some(i=>!ids.has(i)||prev.pos.get(i)!==now.pos.get(i))||prev.keys.some(k=>!keys.has(k))){const before=flags(),old=HS.cur;if(prune()){done=true;UF.set(old,before);UF.set(snap(),flags())}}}
 prev=state();_hist();if(done){renderTL();renderIns()}};
 /* undo / redo also bring back the hidden / muted state of removed layers */
 const _restore=restore;restore=function(s){const f=UF.get(s);if(f)JSON.parse(f).forEach((v,i)=>S[FL[i]]=v);_restore(s);prev=state()};
@@ -1828,15 +1830,16 @@ const boot=setInterval(()=>{if(!S.ready)return;clearInterval(boot);if(prune()){H
 /* while something is dragged, empty audio rows come back as drop targets, below the rest so nothing shifts under the finger */
 #in.dg>#rA.mt,#in.md>#rA.mt,#in.dg>#rM.mt,#in.md>#rM.mt{display:block;order:1}
 .lb.drag>.mt.au{display:flex;order:1}
+#in.dgv>#rV.mt,#in.md>#rV.mt{display:block}.lb.dragv>.mt.lv{display:flex}
 /* ---------- phone fixes ---------- */
 #stage.pfs{position:fixed!important;inset:0;z-index:100;background:#000;width:100vw;height:100vh;height:100dvh}
-#stage.pfs canvas{border-radius:0;box-shadow:none}#stage.pfs #snp{display:none}
+#stage.pfs canvas{border-radius:0;box-shadow:none}#stage.pfs #fsb{display:block}
 @media(max-width:900px){.tw{grid-template-columns:76px 1fr}.lb{touch-action:none}}
 @media(max-width:900px),(pointer:coarse){.lb .tc{gap:0;max-width:100%;justify-content:center}.lb .tc b{padding:5px 3px;font-size:13px;min-width:23px;text-align:center}}
 @media(max-width:700px){#ae .xl button{width:auto;margin:0;flex:none}}
 </style>
 <script>
-/* ---------- hide the built-in Text / Voice / Music rows while they hold nothing ---------- */
+/* ---------- hide the built-in Text / Video / Voice / Music rows while they hold nothing ---------- */
 (()=>{
 const box=$('#in'),lb=document.querySelector('.lb');
 const base=[...lb.children].filter(d=>!d.className||d.className=='ltx');
@@ -1845,11 +1848,13 @@ labA.classList.add('au');labM.classList.add('au');
 const busy=()=>box.classList.contains('dg')||box.classList.contains('md');
 function mark(){if(busy())return;
 const set=(row,lab,empty)=>{row.classList.toggle('mt',empty);lab.classList.toggle('mt',empty)};
+set($('#rV'),labV,!S.clips.length);
 set($('#rT'),labT,!S.texts.some(x=>!x.tl&&!x.ly));
 set($('#rA'),labA,!REC&&!S.voices.some(a=>!a.ly&&(a.tr||'v')=='v'));
 set($('#rM'),labM,!S.music&&!S.voices.some(a=>!a.ly&&a.tr=='m'))}
 const _r=renderTL;renderTL=function(){_r();mark();syncLb()};
-new MutationObserver(()=>{const b=busy();if(b!=lb.classList.contains('drag')){lb.classList.toggle('drag',b);if(!b)mark();syncLb()}}).observe(box,{attributes:true,attributeFilter:['class']});
+new MutationObserver(()=>{lb.classList.toggle('dragv',box.classList.contains('dgv')||box.classList.contains('md'));const b=busy();if(b!=lb.classList.contains('drag')){lb.classList.toggle('drag',b);if(!b)mark();syncLb()}}).observe(box,{attributes:true,attributeFilter:['class']});
+$('#tl').addEventListener('contextmenu',e=>{if(e.pointerType=='touch'||matchMedia('(pointer:coarse)').matches)e.preventDefault()});
 /* swipe the track names to scroll the timeline up and down */
 lb.addEventListener('pointerdown',e=>{if(e.pointerType!='touch')return;const sc=$('#sc'),y=e.clientY,top=sc.scrollTop,id=e.pointerId;
 const mv=ev=>{if(ev.pointerId==id&&Math.abs(ev.clientY-y)>6){sc.scrollTop=top-(ev.clientY-y);lb.scrollTop=sc.scrollTop}},up=ev=>{if(ev.pointerId!=id)return;removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};
@@ -1861,7 +1866,7 @@ renderTL();
 <script>
 /* ---------- full screen on browsers without the Fullscreen API (iPhone) ---------- */
 (()=>{const st=$('#stage');if(st.requestFullscreen||st.webkitRequestFullscreen)return;
-const set=on=>{st.classList.toggle('pfs',on);$('#fsb').textContent=on?'✕ Exit full screen':'⛶ Full screen';setTimeout(fit,60)};
+const set=on=>{st.classList.toggle('pfs',on);setTimeout(fit,60)};
 fsEl=()=>st.classList.contains('pfs')?st:null;
 toggleFS=playToo=>{const on=!fsEl();if(on&&mob())sheet(null);set(on);if(on&&playToo){if(S.t>=total()-.05)S.t=0;if(!S.play)play()}};
 addEventListener('keydown',e=>{if(e.key=='Escape'&&fsEl())set(false)});addEventListener('resize',()=>{if(fsEl())fit()});
